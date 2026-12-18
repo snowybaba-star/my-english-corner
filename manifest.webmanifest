@@ -1,0 +1,26 @@
+{
+  "id": "/my-english-corner/",
+  "name": "My English Corner",
+  "short_name": "English Corner",
+  "description": "Your personal English vocabulary notebook",
+  "start_url": "/my-english-corner/",
+  "scope": "/my-english-corner/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7f3ed",
+  "theme_color": "#f7f3ed",
+  "icons": [
+    {
+      "src": "/my-english-corner/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/my-english-corner/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f7f3ed">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My English Corner">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/my-english-corner/manifest.webmanifest">
+<link rel="icon" href="/my-english-corner/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/my-english-corner/icons/icon-192.png">
 <title>My English Corner</title>
 <style>
 :root{--ink:#292d32;--muted:#687078;--paper:#fffdf9;--bg:#f7f3ed;--line:#e8e1d7;--accent:#557c72;--accent2:#e8f0ec;--danger:#a54848}
@@ -110,19 +117,16 @@ function save(){ localStorage.setItem(STORE, JSON.stringify(words)); }
 function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function allCategories(){ return [...new Set([...DEFAULT_CATEGORIES,...customCategories])]; }
 function suggestCategory(word){
-  const s=String(word||"").toLowerCase().trim();
-  const tokens=s.split(/[^a-z]+/).filter(Boolean);
-  const has=(list)=>tokens.some(t=>list.includes(t));
-  const starts=(list)=>tokens.some(t=>list.some(root=>t.startsWith(root)));
+  const s=String(word||"").toLowerCase();
   const groups=[
-    ["Health & Medical",()=>has(["health","medical","doctor","hospital","pain","ill","symptom","medicine","clinic","wound","blood","glucose","sugar","treatment","disease","injury","nurse","patient","tablet","pill","fever","cough","flu","infection","surgery","therapy","allergy","allergic","diabetes","medication","prescription"])||starts(["symptom","medicat","treat","diseas","injur","surg","therap","allerg","prescrib"])],
-    ["Animals & Pets",()=>has(["dog","cat","pet","animal","puppy","kitten","bird","horse","vet","veterinary","rabbit","fish","hamster","parrot","puppies","kittens"])||starts(["veterinar"])],
-    ["Food & Cooking",()=>has(["food","cook","kitchen","recipe","eat","drink","fruit","vegetable","bread","meat","taste","flavour","flavor","boil","bake","fry","apple","banana","orange","pear","peach","grape","mango","lemon","lime","strawberry","blueberry","watermelon","pineapple","avocado","tomato","potato","carrot","onion","garlic","broccoli","spinach","cucumber","lettuce","pumpkin","rice","pasta","noodle","noodles","cheese","milk","butter","yoghurt","yogurt","egg","eggs","chicken","beef","pork","fish","salmon","prawn","shrimp","sausage","soup","salad","sandwich","cake","biscuit","cookie","chocolate","sugar","salt","pepper","coffee","tea","juice","water","breakfast","lunch","dinner","snack","dessert","flour","oil","honey","jam","cereal","oat","oats","bean","beans","corn","mushroom","mushrooms"])||starts(["cook","bake","boil","fry","veget","strawber","blueber","raspber","blackber","tomat","potat","carrot","cucumb","lettuc","broccol","pumpk","noodl","sandwich","chocol","biscuit","dessert","breakfast","seasoning"])],
-    ["Travel",()=>has(["travel","trip","flight","airport","hotel","ticket","train","bus","passport","luggage","holiday","journey","tour","tourist","vacation","station","taxi","tram","ferry","cruise","suitcase","boarding"])||starts(["journey","vacation","touris"])],
-    ["Feelings & Emotions",()=>has(["happy","sad","angry","worry","anxious","excited","nervous","afraid","proud","embarrass","hesitate","confident","relief","disappoint","fear","love","hate","lonely","upset","calm","jealous","shy","guilty","grateful","surprised","surprise","frustrated","hopeful"])||starts(["worr","anx","excit","nerv","embarrass","hesitat","confiden","disappoint","frustrat","grat"])],
-    ["Work & Study",()=>has(["work","job","office","study","learn","school","teacher","meeting","project","business","computer","email","student","university","college","lesson","homework","exam","career","colleague","manager","salary","interview","class"])||starts(["stud","learn","teach","meet","project","univers","colleg","homework","interview"]) ]
+    ["Health & Medical",/health|medical|doctor|hospital|pain|ill|symptom|medicine|clinic|wound|blood|glucose|sugar|treatment|disease|injury/],
+    ["Animals & Pets",/dog|cat|pet|animal|puppy|kitten|bird|horse|vet|veterinary|snowy/],
+    ["Food & Cooking",/food|cook|kitchen|recipe|eat|drink|fruit|vegetable|bread|meat|taste|flavour|flavor|boil|bake|fry/],
+    ["Travel",/travel|trip|flight|airport|hotel|ticket|train|bus|passport|luggage|holiday|journey/],
+    ["Feelings & Emotions",/happy|sad|angry|worry|anxious|excited|nervous|afraid|proud|embarrass|hesitat|confident|relief|disappoint/],
+    ["Work & Study",/work|job|office|study|learn|school|teacher|meeting|project|business|computer|email/]
   ];
-  const found=groups.find(g=>g[1]());
+  const found=groups.find(g=>g[1].test(s));
   return found ? found[0] : "Everyday English";
 }
 // Give older saved words a category without changing their meanings or examples.
@@ -265,6 +269,13 @@ $("importInput").addEventListener("change",async e=>{
 });
 updateCategoryFilter();
 render();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/my-english-corner/sw.js', {scope:'/my-english-corner/'})
+      .catch(err => console.warn('App setup could not finish:', err));
+  });
+}
 </script>
 </body>
 </html>
