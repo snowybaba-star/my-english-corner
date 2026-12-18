@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f7f3ed">
+<title>My English Corner</title>
+<style>
+:root{--ink:#292d32;--muted:#687078;--paper:#fffdf9;--bg:#f7f3ed;--line:#e8e1d7;--accent:#557c72;--accent2:#e8f0ec;--danger:#a54848}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:auto;padding:22px 16px 44px}
+header{text-align:center;padding:12px 0 18px}
+h1{font-family:Georgia,serif;font-size:2rem;font-weight:600;margin:0;color:#36594f}
+header p{margin:5px 0;color:var(--muted)}
+.toolbar{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:12px 0 20px}
+button,select,input{font:inherit}
+button{border:1px solid var(--line);background:white;border-radius:12px;padding:9px 13px;color:var(--ink);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:white}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.small{padding:6px 10px;font-size:.9rem}
+.panel,.word-card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:17px;margin:13px 0;box-shadow:0 3px 12px #55452a0a}
+.panel h2{font-size:1.12rem;margin:0 0 10px}
+.add-row{display:flex;gap:8px}
+.add-row input{min-width:0;flex:1;border:1px solid #d9d2c8;border-radius:12px;padding:11px 12px;background:white}
+.hint,.status,.muted{color:var(--muted);font-size:.9rem}
+.status{min-height:1.4em;margin-top:8px}
+.word-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.word-title{font-size:1.35rem;font-weight:700;margin:0;overflow-wrap:anywhere}
+.word-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.meaning{margin:10px 0 7px}
+.example{background:var(--accent2);padding:10px 12px;border-radius:12px;margin:10px 0}
+.example p{margin:0}
+.example-label,.label{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.card-bottom{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 2px}
+#pageLabel{color:var(--muted);font-size:.92rem}
+select{border:1px solid var(--line);background:white;border-radius:10px;padding:8px}
+.empty{text-align:center;padding:25px 12px;color:var(--muted)}
+.category-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
+.category-tools select{min-width:180px}
+.category-tag{display:inline-block;background:var(--accent2);color:#36594f;border-radius:999px;padding:3px 9px;font-size:.78rem;font-weight:700;margin-top:7px}
+footer{text-align:center;color:var(--muted);font-size:.82rem;margin-top:25px}
+.hidden{display:none!important}
+@media(max-width:460px){.word-top{display:block}.word-actions{justify-content:flex-start;margin-top:8px}.add-row{flex-direction:column}.add-row button{width:100%}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>My English Corner</h1>
+<p>Your personal English vocabulary notebook</p>
+</header>
+
+<section class="panel">
+<h2>Add a new word</h2>
+<div class="add-row">
+<input id="wordInput" type="text" placeholder="Type an English word…" autocomplete="off" aria-label="New English word">
+<button class="primary" id="addBtn">Add word</button>
+</div>
+<div class="status" id="addStatus" aria-live="polite">Enter one word. The notebook will look up its meaning and prepare an example.</div>
+</section>
+
+<div class="toolbar">
+<label class="muted" for="languageSelect">Meaning:</label>
+<select id="languageSelect" aria-label="Meaning language">
+<option value="en">English</option>
+<option value="ja">日本語 (Japanese)</option>
+</select>
+<button class="small" id="exportBtn">Back up my words</button>
+<label class="small" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;background:white;border:1px solid var(--line);border-radius:12px;padding:6px 10px">
+Restore backup<input id="importInput" type="file" accept="application/json" class="hidden">
+</label>
+</div>
+
+<section class="panel category-tools">
+  <label for="categoryFilter"><strong>Categories:</strong></label>
+  <select id="categoryFilter" aria-label="Filter vocabulary by category">
+    <option value="all">All categories</option>
+  </select>
+  <button class="small" id="addCategoryBtn" type="button">+ Add category</button>
+  <p class="hint" style="width:100%;margin:0">New words are automatically given a suggested category. You can change it later.</p>
+</section>
+
+<div id="wordList"></div>
+<div class="pager">
+<button id="prevBtn">← Previous</button>
+<span id="pageLabel">Page 0 of 0</span>
+<button id="nextBtn">Next →</button>
+</div>
+<footer>Words are saved on this device and in this browser. Keep a backup if you change phones or browsers.</footer>
+</main>
+
+<script>
+const STORE = "myEnglishCornerWords_v1";
+let words = [];
+let page = 0;
+let language = "en";
+const DEFAULT_CATEGORIES = ["Everyday English","Health & Medical","Animals & Pets","Food & Cooking","Travel","Feelings & Emotions","Work & Study"];
+let customCategories = [];
+let categoryFilter = "all";
+const $ = id => document.getElementById(id);
+
+try { words = JSON.parse(localStorage.getItem(STORE) || "[]"); if (!Array.isArray(words)) words=[]; } catch(e){ words=[]; }
+try { customCategories = JSON.parse(localStorage.getItem(STORE+"_categories") || "[]"); if (!Array.isArray(customCategories)) customCategories=[]; } catch(e){ customCategories=[]; }
+language = localStorage.getItem(STORE+"_language") || "en";
+$("languageSelect").value = language;
+
+function save(){ localStorage.setItem(STORE, JSON.stringify(words)); }
+function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function allCategories(){ return [...new Set([...DEFAULT_CATEGORIES,...customCategories])]; }
+function suggestCategory(word){
+  const s=String(word||"").toLowerCase();
+  const groups=[
+    ["Health & Medical",/health|medical|doctor|hospital|pain|ill|symptom|medicine|clinic|wound|blood|glucose|sugar|treatment|disease|injury/],
+    ["Animals & Pets",/dog|cat|pet|animal|puppy|kitten|bird|horse|vet|veterinary|snowy/],
+    ["Food & Cooking",/food|cook|kitchen|recipe|eat|drink|fruit|vegetable|bread|meat|taste|flavour|flavor|boil|bake|fry/],
+    ["Travel",/travel|trip|flight|airport|hotel|ticket|train|bus|passport|luggage|holiday|journey/],
+    ["Feelings & Emotions",/happy|sad|angry|worry|anxious|excited|nervous|afraid|proud|embarrass|hesitat|confident|relief|disappoint/],
+    ["Work & Study",/work|job|office|study|learn|school|teacher|meeting|project|business|computer|email/]
+  ];
+  const found=groups.find(g=>g[1].test(s));
+  return found ? found[0] : "Everyday English";
+}
+// Give older saved words a category without changing their meanings or examples.
+words.forEach(w=>{ if(!w.category) w.category=suggestCategory(w.word); });
+function visibleWords(){ return categoryFilter==="all" ? words : words.filter(w=>w.category===categoryFilter); }
+function updateCategoryFilter(){
+  const sel=$("categoryFilter"), old=categoryFilter;
+  sel.innerHTML='<option value="all">All categories</option>'+allCategories().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  sel.value=allCategories().includes(old)||old==="all" ? old : "all";
+  categoryFilter=sel.value;
+}
+function currentPageWords(){ return visibleWords().slice(page*3,page*3+3); }
+function render(){
+  const shown=visibleWords();
+  const total = Math.ceil(shown.length/3);
+  if(page >= total) page=Math.max(0,total-1);
+  $("pageLabel").textContent = total ? `Page ${page+1} of ${total}` : "No words yet";
+  $("prevBtn").disabled = page===0;
+  $("nextBtn").disabled = total===0 || page>=total-1;
+  const list=$("wordList");
+  if(!shown.length){list.innerHTML='<div class="panel empty">No words in this category yet. Add a word above. 🌷</div>';return;}
+  const pageWords=currentPageWords();
+  list.innerHTML=pageWords.map((w,localIndex)=>{
+    const index=words.indexOf(w);
+    const meaning=language==="ja" ? (w.ja || "日本語訳を取得できませんでした。英語の意味をご覧ください。") : (w.meaning || "Meaning not available yet.");
+    return `<article class="word-card">
+      <div class="word-top"><h2 class="word-title">${esc(w.word)}</h2>
+      <div class="word-actions">
+        <button class="small" data-action="word-audio" data-index="${index}">🔊 Word</button>
+        <button class="small" data-action="edit" data-index="${index}">Edit</button>
+        <button class="small" data-action="delete" data-index="${index}">Delete</button>
+      </div></div>
+      <div class="category-tag">${esc(w.category || "Everyday English")}</div>\n      <div class="meaning"><span class="label">${language==="ja"?"日本語":"Meaning"}</span><div>${esc(meaning)}</div></div>
+      <div class="example"><span class="example-label">Example sentence</span><p>${esc(w.example || `I am learning how to use the word “${w.word}”.`)}</p>
+      <div class="card-bottom"><button class="small" data-action="sentence-audio" data-index="${index}">🔊 Listen to sentence</button></div></div>
+      ${w.phonetic?`<div class="muted">Pronunciation: ${esc(w.phonetic)}</div>`:""}
+    </article>`;
+  }).join("");
+}
+async function lookup(word){
+  const result={meaning:"",ja:"",example:"",phonetic:""};
+  try{
+    const response=await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(word));
+    if(response.ok){
+      const data=await response.json();
+      const entry=data[0]||{};
+      result.phonetic=entry.phonetic || (entry.phonetics||[]).find(p=>p.text)?.text || "";
+      const defs=[];
+      let example="";
+      for(const m of (entry.meanings||[])){
+        for(const d of (m.definitions||[])){
+          if(d.definition && defs.length<3) defs.push(d.definition);
+          if(!example && d.example) example=d.example;
+        }
+      }
+      result.meaning=defs.join(" / ");
+      result.example=example;
+    }
+  }catch(e){}
+  if(!result.example) result.example=`I am learning how to use the word “${word}” in a sentence.`;
+  try{
+    const source=result.meaning || word;
+    const r=await fetch("https://api.mymemory.translated.net/get?q="+encodeURIComponent(source)+"&langpair=en|ja");
+    if(r.ok){const d=await r.json(); if(d.responseStatus===200 && d.responseData?.translatedText) result.ja=d.responseData.translatedText;}
+  }catch(e){}
+  if(!result.meaning) result.meaning="No dictionary definition was found. You can add the meaning by choosing Edit.";
+  return result;
+}
+async function addWord(){
+  const input=$("wordInput"), word=input.value.trim().replace(/\s+/g," ");
+  if(!word){$("addStatus").textContent="Please type a word first.";input.focus();return;}
+  if(words.some(w=>w.word.toLowerCase()===word.toLowerCase())){$("addStatus").textContent="That word is already in your notebook.";return;}
+  $("addBtn").disabled=true;$("addStatus").textContent=`Looking up “${word}”… please wait.`;
+  const details=await lookup(word);
+  words.push({id:Date.now()+Math.random(),word,category:suggestCategory(word),...details});
+  save();page=Math.floor((words.length-1)/3);render();input.value="";
+  $("addStatus").textContent=`“${word}” has been saved.`;
+  $("addBtn").disabled=false;
+}
+function speak(text){
+  if(!("speechSynthesis" in window)){alert("Audio is not supported by this browser.");return;}
+  window.speechSynthesis.cancel();
+  const utterance=new SpeechSynthesisUtterance(text);
+  utterance.lang="en-AU"; utterance.rate=0.92;
+  const voices=window.speechSynthesis.getVoices();
+  const au=voices.find(v=>v.lang && v.lang.toLowerCase()==="en-au");
+  if(au) utterance.voice=au;
+  window.speechSynthesis.speak(utterance);
+}
+$("addBtn").addEventListener("click",addWord);
+$("wordInput").addEventListener("keydown",e=>{if(e.key==="Enter")addWord();});
+$("prevBtn").addEventListener("click",()=>{page=Math.max(0,page-1);render();});
+$("nextBtn").addEventListener("click",()=>{page++;render();});
+$("languageSelect").addEventListener("change",e=>{language=e.target.value;localStorage.setItem(STORE+"_language",language);render();});
+$("wordList").addEventListener("click",async e=>{
+ const b=e.target.closest("button[data-action]"); if(!b)return;
+ const i=Number(b.dataset.index),w=words[i]; if(!w)return;
+ if(b.dataset.action==="word-audio") speak(w.word);
+ if(b.dataset.action==="sentence-audio") speak(w.example || `I am learning the word ${w.word}.`);
+ if(b.dataset.action==="delete"){if(confirm(`Delete “${w.word}”?`)){words.splice(i,1);save();render();}}
+ if(b.dataset.action==="edit"){
+   const newWord=prompt("Word:",w.word); if(newWord===null)return;
+   const newMeaning=prompt("English meaning:",w.meaning||""); if(newMeaning===null)return;
+   const newJa=prompt("Japanese meaning:",w.ja||""); if(newJa===null)return;
+   const newExample=prompt("Example sentence:",w.example||""); if(newExample===null)return;
+   const newCategory=prompt("Category:",w.category||suggestCategory(newWord)); if(newCategory===null)return;
+   const cleanCategory=newCategory.trim()||w.category||"Everyday English";
+   if(!allCategories().some(c=>c.toLowerCase()===cleanCategory.toLowerCase())){
+     customCategories.push(cleanCategory);
+     localStorage.setItem(STORE+"_categories",JSON.stringify(customCategories));
+   }
+   Object.assign(w,{word:newWord.trim()||w.word,meaning:newMeaning,ja:newJa,example:newExample,category:cleanCategory});
+   updateCategoryFilter();
+   save();render();
+ }
+});
+$("categoryFilter").addEventListener("change",e=>{categoryFilter=e.target.value;page=0;render();});
+$("addCategoryBtn").addEventListener("click",()=>{
+  const name=prompt("Enter a new category name:");
+  if(!name || !name.trim()) return;
+  const clean=name.trim();
+  if(allCategories().some(c=>c.toLowerCase()===clean.toLowerCase())){alert("That category already exists.");return;}
+  customCategories.push(clean);
+  localStorage.setItem(STORE+"_categories",JSON.stringify(customCategories));
+  categoryFilter=clean;updateCategoryFilter();page=0;render();
+});
+$("exportBtn").addEventListener("click",()=>{
+ const blob=new Blob([JSON.stringify({words,categories:customCategories},null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="my-english-corner-backup.json";a.click();URL.revokeObjectURL(url);
+});
+$("importInput").addEventListener("change",async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{const data=JSON.parse(await file.text());if(!Array.isArray(data))throw new Error();
+ if(confirm("Restore this backup? Your current word list will be replaced.")){
+   if(Array.isArray(data)){words=data;} else {words=Array.isArray(data.words)?data.words:[];customCategories=Array.isArray(data.categories)?data.categories:[];localStorage.setItem(STORE+"_categories",JSON.stringify(customCategories));}
+   words.forEach(w=>{if(!w.category)w.category=suggestCategory(w.word);});
+   page=0;save();updateCategoryFilter();render();$("addStatus").textContent="Backup restored.";
+ }
+ }catch(err){alert("Sorry, this backup file could not be read.");}e.target.value="";
+});
+updateCategoryFilter();
+render();
+</script>
+</body>
+</html>
