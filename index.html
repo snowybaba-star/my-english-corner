@@ -38,6 +38,8 @@ button.small{padding:6px 10px;font-size:.9rem}
 select{border:1px solid var(--line);background:white;border-radius:10px;padding:8px}
 .empty{text-align:center;padding:25px 12px;color:var(--muted)}
 .category-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
+.category-pick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.category-pick select{flex:1;min-width:180px}
 .category-tools select{min-width:180px}
 .category-tag{display:inline-block;background:var(--accent2);color:#36594f;border-radius:999px;padding:3px 9px;font-size:.78rem;font-weight:700;margin-top:7px}
 footer{text-align:center;color:var(--muted);font-size:.82rem;margin-top:25px}
@@ -57,6 +59,10 @@ footer{text-align:center;color:var(--muted);font-size:.82rem;margin-top:25px}
 <div class="add-row">
 <input id="wordInput" type="text" placeholder="Type an English word…" autocomplete="off" aria-label="New English word">
 <button class="primary" id="addBtn">Add word</button>
+</div>
+<div class="category-pick">
+<label for="newWordCategory" class="muted">Suggested category:</label>
+<select id="newWordCategory" aria-label="Category for the new word"></select>
 </div>
 <div class="status" id="addStatus" aria-live="polite">Enter one word. The notebook will look up its meaning and prepare an example.</div>
 </section>
@@ -112,24 +118,32 @@ function allCategories(){ return [...new Set([...DEFAULT_CATEGORIES,...customCat
 function suggestCategory(word){
   const s=String(word||"").toLowerCase();
   const groups=[
-    ["Health & Medical",/health|medical|doctor|hospital|pain|ill|symptom|medicine|clinic|wound|blood|glucose|sugar|treatment|disease|injury/],
-    ["Animals & Pets",/dog|cat|pet|animal|puppy|kitten|bird|horse|vet|veterinary|snowy/],
-    ["Food & Cooking",/food|cook|kitchen|recipe|eat|drink|fruit|vegetable|bread|meat|taste|flavour|flavor|boil|bake|fry/],
-    ["Travel",/travel|trip|flight|airport|hotel|ticket|train|bus|passport|luggage|holiday|journey/],
-    ["Feelings & Emotions",/happy|sad|angry|worry|anxious|excited|nervous|afraid|proud|embarrass|hesitat|confident|relief|disappoint/],
-    ["Work & Study",/work|job|office|study|learn|school|teacher|meeting|project|business|computer|email/]
+    ["Health & Medical",/health|medical|doctor|hospital|pain|ill|sick|symptom|medicine|medication|clinic|wound|blood|glucose|sugar|treatment|disease|injury|recovery|patient|nurse|therapy|prescription|fever|cough|allergy|dentist|surgery/],
+    ["Animals & Pets",/dog|cat|pet|animal|puppy|kitten|bird|horse|vet|veterinary|snowy|rabbit|fish|puppy|paw|bark|meow|leash|fur|wildlife/],
+    ["Food & Cooking",/food|cook|kitchen|recipe|eat|drink|fruit|vegetable|bread|meat|taste|flavour|flavor|boil|bake|fry|meal|breakfast|lunch|dinner|spicy|sweet|sour|salty|ingredient|oven|stove|snack|dessert|coffee|tea/],
+    ["Travel",/travel|trip|flight|airport|hotel|ticket|train|bus|passport|luggage|holiday|journey|tourist|vacation|reservation|booking|suitcase|departure|arrival|destination|abroad|map/],
+    ["Feelings & Emotions",/happy|sad|angry|worry|anxious|excited|nervous|afraid|proud|embarrass|hesitat|confident|relief|disappoint|fear|joy|upset|lonely|calm|stress|frustrat|surprise|shy|brave|mood|emotion|feeling/],
+    ["Work & Study",/work|job|office|study|learn|school|teacher|meeting|project|business|computer|email|colleague|career|manager|employee|student|lesson|class|exam|homework|research|deadline|salary|interview|training/]
   ];
   const found=groups.find(g=>g[1].test(s));
   return found ? found[0] : "Everyday English";
 }
-// Give older saved words a category without changing their meanings or examples.
-words.forEach(w=>{ if(!w.category) w.category=suggestCategory(w.word); });
+// Give older saved words a category and save the result on this device.
+let assignedOldCategories=false;
+words.forEach(w=>{ if(!w.category){ w.category=suggestCategory(w.word); assignedOldCategories=true; } });
+if(assignedOldCategories) save();
 function visibleWords(){ return categoryFilter==="all" ? words : words.filter(w=>w.category===categoryFilter); }
 function updateCategoryFilter(){
   const sel=$("categoryFilter"), old=categoryFilter;
   sel.innerHTML='<option value="all">All categories</option>'+allCategories().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");
   sel.value=allCategories().includes(old)||old==="all" ? old : "all";
   categoryFilter=sel.value;
+}
+function updateNewWordCategory(selected){
+  const sel=$("newWordCategory");
+  const current=selected || suggestCategory($("wordInput").value);
+  sel.innerHTML=allCategories().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  sel.value=allCategories().includes(current)?current:"Everyday English";
 }
 function currentPageWords(){ return visibleWords().slice(page*3,page*3+3); }
 function render(){
@@ -194,8 +208,8 @@ async function addWord(){
   if(words.some(w=>w.word.toLowerCase()===word.toLowerCase())){$("addStatus").textContent="That word is already in your notebook.";return;}
   $("addBtn").disabled=true;$("addStatus").textContent=`Looking up “${word}”… please wait.`;
   const details=await lookup(word);
-  words.push({id:Date.now()+Math.random(),word,category:suggestCategory(word),...details});
-  save();page=Math.floor((words.length-1)/3);render();input.value="";
+  words.push({id:Date.now()+Math.random(),word,category:$("newWordCategory").value || suggestCategory(word),...details});
+  save();categoryFilter="all";updateCategoryFilter();page=Math.floor((words.length-1)/3);render();input.value="";updateNewWordCategory();
   $("addStatus").textContent=`“${word}” has been saved.`;
   $("addBtn").disabled=false;
 }
@@ -210,6 +224,7 @@ function speak(text){
   window.speechSynthesis.speak(utterance);
 }
 $("addBtn").addEventListener("click",addWord);
+$("wordInput").addEventListener("input",()=>updateNewWordCategory());
 $("wordInput").addEventListener("keydown",e=>{if(e.key==="Enter")addWord();});
 $("prevBtn").addEventListener("click",()=>{page=Math.max(0,page-1);render();});
 $("nextBtn").addEventListener("click",()=>{page++;render();});
@@ -244,7 +259,7 @@ $("addCategoryBtn").addEventListener("click",()=>{
   if(allCategories().some(c=>c.toLowerCase()===clean.toLowerCase())){alert("That category already exists.");return;}
   customCategories.push(clean);
   localStorage.setItem(STORE+"_categories",JSON.stringify(customCategories));
-  categoryFilter=clean;updateCategoryFilter();page=0;render();
+  categoryFilter=clean;updateCategoryFilter();updateNewWordCategory(clean);page=0;render();
 });
 $("exportBtn").addEventListener("click",()=>{
  const blob=new Blob([JSON.stringify({words,categories:customCategories},null,2)],{type:"application/json"});
@@ -252,15 +267,17 @@ $("exportBtn").addEventListener("click",()=>{
 });
 $("importInput").addEventListener("change",async e=>{
  const file=e.target.files[0];if(!file)return;
- try{const data=JSON.parse(await file.text());if(!Array.isArray(data))throw new Error();
+ try{const data=JSON.parse(await file.text());
+ if(!Array.isArray(data) && (!data || !Array.isArray(data.words)))throw new Error();
  if(confirm("Restore this backup? Your current word list will be replaced.")){
-   if(Array.isArray(data)){words=data;} else {words=Array.isArray(data.words)?data.words:[];customCategories=Array.isArray(data.categories)?data.categories:[];localStorage.setItem(STORE+"_categories",JSON.stringify(customCategories));}
+   if(Array.isArray(data)){words=data;} else {words=data.words;customCategories=Array.isArray(data.categories)?data.categories:[];localStorage.setItem(STORE+"_categories",JSON.stringify(customCategories));}
    words.forEach(w=>{if(!w.category)w.category=suggestCategory(w.word);});
    page=0;save();updateCategoryFilter();render();$("addStatus").textContent="Backup restored.";
  }
  }catch(err){alert("Sorry, this backup file could not be read.");}e.target.value="";
 });
 updateCategoryFilter();
+updateNewWordCategory();
 render();
 </script>
 </body>
